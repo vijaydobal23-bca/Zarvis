@@ -4,7 +4,8 @@ let io;
 export function initSocket(httpServer){
   io = new Server(httpServer , {
     cors:{
-      origin:"http://localhost:5173",
+      origin:["http://localhost:5173","https://zarvis-tawny.vercel.app"],
+      credentials:true,
       credentials:true,
       methods:["GET","POST","PUT","DELETE"]
     }

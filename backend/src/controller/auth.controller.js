@@ -39,7 +39,7 @@ export async function register(req, res) {
           <h1>Welcome ${username}</h1>
           <p>We are thrilled to have you here at Zarvis.</p>
           <p>please verify your email address by clicking the link:</p>
-          <a href = "http://localhost:3000/api/auth/verify-email?token=${emailVarificationToken}">Verify Email</a>
+          <a href = "https://zarvis-tcj8.onrender.com/api/auth/verify-email?token=${emailVarificationToken}">Verify Email</a>
           <p>Best regards<br>The Zarvis team </p>
         </div>
     `,
@@ -92,7 +92,8 @@ export async function verifyEmail(req, res) {
     user.verified = true;
     await user.save();
     const html = `<h1>Email varified suceessfully</h1>
-      <p> Now you can login to your account</p> `;
+      <p> Now you can login to your account</p>
+      <a href="https://zarvis-tawny.vercel.app/login">Go to Login</a> `;
 
     res.send(html);
   } catch (error) {
@@ -144,7 +145,14 @@ const token = await jwt.sign({
   username:user.username,
 
 },process.env.JWT_SECRET , {expiresIn:"7d"});
-res.cookie("token" , token);
+// Frontend (Vercel) and backend (Render) are on different domains,
+// so the cookie must be sameSite "none" + secure to be sent cross-site
+res.cookie("token" , token, {
+  httpOnly: true,
+  secure: true,
+  sameSite: "none",
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+});
 
 res.status(200).json({
   message:"Login sucess",

@@ -11,13 +11,16 @@ import morgan from "morgan";
 import cors from "cors";
 
 const app = express();
+
+// Render runs behind a proxy: needed so secure cookies work
+app.set("trust proxy", 1);
  
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser()); 
     
 app.use(cors({
-  origin:["http://localhost:5173"],
+  origin:["http://localhost:5173","https://zarvis-tawny.vercel.app"],
   credentials: true,
   
 }));
