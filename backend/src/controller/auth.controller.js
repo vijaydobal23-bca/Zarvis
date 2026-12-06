@@ -1,6 +1,5 @@
 import userModel from "../models/user.model.js";
 import jwt from "jsonwebtoken";
-import { sendEmail } from "../services/mail.service.js";
 
 export async function register(req, res) {
   try {
@@ -17,32 +16,13 @@ export async function register(req, res) {
       });
     }
 
+    // Email verification is skipped (Render's free plan blocks SMTP email),
+    // so users are verified as soon as they register
     const user = await userModel.create({
       username,
       email,
       password,
-    });
-
-    const emailVarificationToken = jwt.sign(
-      {
-        email: user.email,
-      },
-      process.env.JWT_SECRET,
-    );
-
-    await sendEmail({
-      to: email,
-      subject: "Welcome to Zarvis",
-      text: `hi ${username} thank you for registration.`,
-      html: `
-        <div>
-          <h1>Welcome ${username}</h1>
-          <p>We are thrilled to have you here at Zarvis.</p>
-          <p>please verify your email address by clicking the link:</p>
-          <a href = "https://zarvis-tcj8.onrender.com/api/auth/verify-email?token=${emailVarificationToken}">Verify Email</a>
-          <p>Best regards<br>The Zarvis team </p>
-        </div>
-    `,
+      verified: true,
     });
 
     return res.status(201).json({
@@ -131,13 +111,7 @@ export async function login(req ,res){
     });
   }
 
-if(!user.verified){
-  return res.status(400).json({
-    message:"Please verify your email befre logging in",
-    sucess:false,
-    err:"Email not veified"
-  })
-}
+// Email verification is disabled, so unverified users can log in too
 
 
 const token = await jwt.sign({
