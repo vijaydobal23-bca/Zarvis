@@ -7,20 +7,14 @@ import {
   createAgent,
 } from "langchain";
 
-import { ChatMistralAI } from "@langchain/mistralai";
 import * as z from "zod";
 import { seatchInternet } from "./internet.service.js";
 import { searchDocuments } from "./rag.service.js";
 
 const gemniModel = new ChatGoogleGenerativeAI({
   model: "gemini-2.5-flash-lite",
-  apiKey: process.env.GEMNI_API_KEY,
+  apiKey: process.env.GEMINI_API_KEY,
 }); 
-
-const mistralModel = new ChatMistralAI({
-  apiKey: process.env.MISTRAL_API_KEY,
-  model: "mistral-small-latest",
-});
 
 const searchInternetTool = tool(
   async ({ query }) => {
@@ -53,7 +47,7 @@ const createSearchDocumentsTool = (userId) =>
         query: z.string().describe("What to look for in the user's documents"),
       }),
     }
-  );
+  ); 
 
 // file = { buffer, mimetype } from multer (image, audio or PDF), optional
 export async function generateResponse(messages, userId, file) {
@@ -87,13 +81,16 @@ If the user attaches an image, audio or PDF file, read it carefully and answer a
       }),
     ],
   });
-
+ 
   const lastMessage = response.messages[response.messages.length - 1];
   return lastMessage.text || lastMessage.content;
-}
+} 
 
+// Uses Gemini (the Mistral key is rate-limited). If anything fails, fall back to "New Chat"
+// so the user's message is never blocked by the title.
 export async function generateChatTitle(message) {
-  const response = await mistralModel.invoke([
+  try {
+    const response = await gemniModel.invoke([
     new SystemMessage(`You are an AI assistant that generates concise chat titles.
     Analyze the conversation and identify its primary topic.
     Create a clear, descriptive title between 3 and 8 words.
@@ -104,6 +101,10 @@ export async function generateChatTitle(message) {
       `Generate a title for  that conversation base on the following first message : ${message} `,
     ),
   ]);
-  return response.text;
+    return response.text?.trim() || "New Chat";
+  } catch (err) {
+    console.error("Title generation failed:", err.message);
+    return "New Chat";
+  }
 }
  

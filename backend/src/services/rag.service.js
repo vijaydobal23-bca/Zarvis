@@ -19,6 +19,7 @@ const getIndex = () => {
 const embeddings = new MistralAIEmbeddings({
   apiKey: process.env.MISTRAL_API_KEY,
   model: "mistral-embed",
+  maxRetries: 1, // fail fast instead of hanging when Mistral rate-limits
 });
 
 // 3. Text splitter

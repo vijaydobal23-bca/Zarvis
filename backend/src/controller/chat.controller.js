@@ -13,14 +13,14 @@ export async function sendMessage(req, res) {
 
   if (!message) {
     return res.status(400).json({ message: "Message or file is required" });
-  }
+  }    
 
   // PDFs are also saved to Pinecone (RAG) so you can ask about them in later messages
   if (file?.mimetype === "application/pdf") {
     ingestPdf(file.buffer, { userId: req.user.id, fileName: file.originalname })
       .catch((err) => console.error("PDF indexing failed:", err.message));
   }
-
+ 
   let title = null,
     chat = null;
 
