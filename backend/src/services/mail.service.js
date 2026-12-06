@@ -13,7 +13,7 @@ transporter
   .then(() => {
     console.log("Transporter is ready"); 
   })
-  .catch((err) => {
+  .catch((err) => { 
     console.log("Email transporter varification failed", err);
   });
 

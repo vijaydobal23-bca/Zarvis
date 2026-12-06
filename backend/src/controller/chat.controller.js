@@ -20,6 +20,7 @@ export async function sendMessage(req, res) {
   } else {
     chat = await chatModel.findById(chatId);
   }
+  
   const userMessage = await messageModel.create({
     chat: chatId || chat._id,
     content: message,

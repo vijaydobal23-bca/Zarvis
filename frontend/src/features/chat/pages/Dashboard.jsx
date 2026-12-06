@@ -1,258 +1,314 @@
-import React, { useEffect, useState } from 'react';
-import { useSelector } from 'react-redux';
-import { useChat } from '../hook/useChat'
-import { gsap } from "gsap";
-import { useGSAP } from "@gsap/react";
-import { SplitText } from 'gsap/all';
-
-gsap.registerPlugin(SplitText)
+import React, { useEffect, useState, useRef } from "react";
+import { useSelector } from "react-redux";
+import { useChat } from "../hook/useChat";
 
 const Dashboard = () => {
-  const chat = useChat()
-  const [ chatInput, setChatInput ] = useState('')
-  const [ isSidebarOpen, setIsSidebarOpen ] = useState(false)
-  const [ mousePosition, setMousePosition ] = useState({ x: 0, y: 0 })
-  const chats = useSelector((state) => state.chat.chats)
+  const chat = useChat();
+  const [chatInput, setChatInput] = useState("");
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const chats = useSelector((state) => state.chat.chats);
   const currentChatId = useSelector((state) => state.chat.currentChatId);
-
-  useGSAP(()=>{
-    const splitHeading = new SplitText(".zarvis",{
-      type:"chars",
-    })
-
-    const tl = gsap.timeline();
-    tl.from(".zarvis-logo",{
-      y:50,
-      duration:0.5,
-      opacity:0       
-    }) 
-    tl.from(splitHeading.chars,{
-      y:100,
-      opacity:0,
-      ease:"power2.out",
-      stagger:0.05,
-      duration:0.5
-    }).from(".zarvis-text1",{
-      rotate:10,
-      duration:0.5,
-      y:50,   
-  
-    },"combine").from(".zarvis-text2",{
-      y:50,
-      duration:0.5,
-      rotate:10
-    },"combine")
-     
-    
-    
-  },[])
+  const messagesEndRef = useRef(null);
+  const textareaRef = useRef(null);
 
   useEffect(() => {
     chat.initializeSocketConnection();
     chat.handleGetChats();
-  }, [])
+  }, []);
 
-  const handleMouseMove = (e) => {
-    setMousePosition({
-      x: e.clientX,
-      y: e.clientY
-    })
-  }
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chats, currentChatId]);
 
-  const handleSubmitMessage = (event) => {
-    event.preventDefault()
-    const trimmedMessage = chatInput.trim()
-    if (!trimmedMessage) return;
-    chat.handleSendMessage({ message: trimmedMessage, chatId: currentChatId })
-    setChatInput('')
-  }
+  // Auto-resize textarea
+  useEffect(() => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    ta.style.height = "auto";
+    ta.style.height = Math.min(ta.scrollHeight, 200) + "px";
+  }, [chatInput]);
+
+  const handleSubmitMessage = (e) => {
+    e.preventDefault();
+    const trimmed = chatInput.trim();
+    if (!trimmed) return;
+    chat.handleSendMessage({ message: trimmed, chatId: currentChatId });
+    setChatInput("");
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmitMessage(e);
+    }
+  };
 
   const openChat = (chatId) => {
-    chat.handleOpenChat(chatId, chats)
-    setIsSidebarOpen(false) 
-  }
+    chat.handleOpenChat(chatId, chats);
+    if (window.innerWidth < 768) setIsSidebarOpen(false);
+  };
 
   const handleNewChat = () => {
     chat.handleNewChat();
-    setIsSidebarOpen(false);
-  }
+    if (window.innerWidth < 768) setIsSidebarOpen(false);
+  };
 
   const handleDeleteChat = (e, chatId) => {
     e.stopPropagation();
     chat.handleDeleteChat(chatId, currentChatId);
-  }
+  };
 
-  const MenuIcon = () => (
-    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
-  );
-  
-  const CloseIcon = () => (
-    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-  );
-
-  const TrashIcon = () => (
-    <svg className="w-4 h-4 text-red-400 group-hover/btn:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-  );
-
-  const PlusIcon = () => (
-    <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"></path></svg>
-  );
-
-  const SendIcon = () => (
-    <svg className="w-5 h-5 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
-  );
+  const currentMessages = chats[currentChatId]?.messages || [];
 
   return (
-    <main 
-      onMouseMove={handleMouseMove}
-      className='relative min-h-screen w-full bg-[#030715] overflow-hidden text-white font-sans selection:bg-indigo-500/30'
-    >
-      {/* Interactive Spotlight */}
-      <div 
-        className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-300"
-        style={{
-          background: `radial-gradient(600px circle at ${mousePosition.x}px ${mousePosition.y}px, rgba(89, 62, 243, 0.06), transparent 40%)`
-        }}
-      />
-      
-      <div className='absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-indigo-900/10 blur-[120px] pointer-events-none' />
-      <div className='absolute bottom-[-10%] right-[-5%] w-[30%] h-[50%] rounded-full bg-purple-900/10 blur-[100px] pointer-events-none' />
+    <div className="flex h-screen bg-[#212121] text-white overflow-hidden">
 
-      <section className='mx-auto flex h-screen w-full relative z-10'>
-        <div className='md:hidden absolute top-0 left-0 w-full p-4 flex items-center justify-between z-50 bg-[#030712]/80 backdrop-blur-md border-b border-white/5'>
-          <h1 className='text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-400 overflow-hidden'>Zarvis AI</h1>
-          <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className='p-2 text-gray-300 hover:text-white transition'>
-            {isSidebarOpen ? <CloseIcon /> : <MenuIcon />}
+      {/* ─── Sidebar ─────────────────────────────────────────── */}
+      <aside
+        className={`
+          flex flex-col bg-[#171717] shrink-0 transition-all duration-300 ease-in-out overflow-hidden
+          ${isSidebarOpen ? "w-64" : "w-0 md:w-0"}
+        `}
+      >
+        {/* Sidebar Header */}
+        <div className="flex items-center justify-between px-3 py-3 h-14 shrink-0">
+          <button
+            onClick={() => setIsSidebarOpen(false)}
+            className="p-2 rounded-lg hover:bg-white/10 transition-colors text-gray-400 hover:text-white"
+            title="Close sidebar"
+          >
+            <SidebarIcon />
+          </button>
+          <button
+            onClick={handleNewChat}
+            className="p-2 rounded-lg hover:bg-white/10 transition-colors text-gray-400 hover:text-white"
+            title="New chat"
+          >
+            <EditIcon />
           </button>
         </div>
 
-        <aside className={`
-          fixed md:relative z-40 h-full w-72 shrink-0 flex flex-col
-          bg-[#0a0f1c]/80 backdrop-blur-2xl border-r border-white/5 
-          transition-transform duration-300 ease-in-out
-          ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
-        `}>
-          <div className='p-6 hidden md:block'>
-            <h1 className='text-3xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-500 drop-shadow-[0_0_15px_rgba(99,102,241,0.2)]'>Zarvis</h1>
-          </div>
-
-          <div className='px-4 pt-20 md:pt-0 mb-4'>
-            <button 
-              onClick={handleNewChat}
-              className='flex items-center justify-center w-full rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-3 text-sm font-medium text-indigo-300 shadow-[0_0_15px_rgba(99,102,241,0.1)] transition-all duration-300 hover:bg-indigo-500/20 hover:border-indigo-500/50 hover:shadow-[0_0_25px_rgba(99,102,241,0.3)] hover:scale-[1.02] active:scale-95'
-            >
-              <PlusIcon />
-              New Chat
-            </button>
-          </div>
-
-          <div className='flex-1 overflow-y-auto px-3 space-y-2 pb-4 scrollbar-thin scrollbar-thumb-white/10'>
-            {Object.values(chats).map((chatSession) => {
-              const isActive = currentChatId === chatSession.id;
-              return (
-                <div 
-                  key={chatSession.id}
-                  onClick={() => openChat(chatSession.id)}
-                  className={`group relative flex items-center justify-between cursor-pointer w-full rounded-xl px-4 py-3 text-sm transition-all duration-300 overflow-hidden hover:scale-[1.01] ${
-                    isActive 
-                      ? 'bg-gradient-to-r from-indigo-600/20 to-purple-600/10 border border-indigo-500/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] text-white' 
-                      : 'border border-transparent text-gray-400 hover:bg-white/5 hover:text-gray-200'
-                  }`}
-                >
-                  {isActive && <div className="absolute left-0 top-0 bottom-0 w-1 bg-indigo-500 shadow-[0_0_10px_rgba(99,102,241,0.8)]" />}
-                  <span className='truncate pr-6 relative z-10'>
-                    {chatSession.title || 'Untitled Session'}
-                  </span>
-                  
-                  <button 
-                    onClick={(e) => handleDeleteChat(e, chatSession.id)}
-                    className={`group/btn absolute right-3 p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-all duration-200 hover:bg-red-500 hover:shadow-[0_0_15px_rgba(239,68,68,0.5)] z-20 hover:scale-110 active:scale-90 ${isActive ? 'opacity-100' : ''}`}
-                    title="Delete Chat"
+        {/* Chat List */}
+        <div className="flex-1 overflow-y-auto px-2 py-1 space-y-0.5">
+          {Object.values(chats).length === 0 ? (
+            <p className="text-xs text-gray-600 text-center mt-8 px-4">No conversations yet</p>
+          ) : (
+            Object.values(chats)
+              .slice()
+              .reverse()
+              .map((session) => {
+                const isActive = currentChatId === session.id;
+                return (
+                  <div
+                    key={session.id}
+                    onClick={() => openChat(session.id)}
+                    className={`
+                      group relative flex items-center justify-between rounded-lg px-3 py-2.5 cursor-pointer text-sm
+                      transition-colors duration-150
+                      ${isActive ? "bg-white/10 text-white" : "text-gray-300 hover:bg-white/5 hover:text-white"}
+                    `}
                   >
-                    <TrashIcon />
-                  </button>
-                </div>
-              )
-            })}
+                    <span className="truncate pr-6 text-[13px]">
+                      {session.title || "New conversation"}
+                    </span>
+                    <button
+                      onClick={(e) => handleDeleteChat(e, session.id)}
+                      className="absolute right-2 opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-red-500/20 text-gray-500 hover:text-red-400 transition-all"
+                      title="Delete"
+                    >
+                      <TrashIcon />
+                    </button>
+                  </div>
+                );
+              })
+          )}
+        </div>
+
+        {/* Sidebar Footer */}
+        <div className="shrink-0 px-3 py-3 border-t border-white/5">
+          <div className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-white/5 cursor-pointer transition-colors">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center shrink-0">
+              <span className="text-xs font-bold">Z</span>
+            </div>
+            <span className="text-sm text-gray-300 truncate">Zarvis AI</span>
           </div>
-        </aside>
+        </div>
+      </aside>
 
-        {isSidebarOpen && (
-          <div 
-            className='fixed inset-0 bg-black/60 backdrop-blur-md z-30 md:hidden transition-all'
-            onClick={() => setIsSidebarOpen(false)}
-          />
-        )}
+      {/* ─── Main Chat Area ───────────────────────────────────── */}
+      <main className="flex flex-col flex-1 min-w-0 h-full relative">
 
-        <section className='relative flex h-full min-w-0 flex-1 flex-col pt-16 md:pt-0'>
-          <div className='flex-1 overflow-y-auto p-4 md:p-8 space-y-6 scroll-smooth flex flex-col relative z-10'>
-            {!currentChatId && (
-              <div className='flex flex-col items-center justify-center flex-1 min-h-[60vh] text-center opacity-70 animate-message'>
-
-                <div className='  w-24 h-24 rounded-full bg-gradient-to-br from-indigo-500/20 to-purple-500/20 border border-white/10 flex items-center justify-center mb-6 shadow-[0_0_30px_rgba(99,102,241,0.15)] transition-transform duration-700 hover:scale-110 hover:rotate-12 overflow-hidden'>
-                  <svg className="zarvis-logo w-12 h-12 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-                </div>
-
-                <h1 className='zarvis text-5xl md:text-7xl font-bold tracking-tight bg-clip-text  bg-gradient-to-r from-indigo-400 to-purple-500 mb-4 drop-shadow-[0_0_20px_rgba(99,102,241,0.3)] whitespace-nowrap flex overflow-hidden gap-[1.5px] text-blue-500'>Zarvis AI</h1>
-
-                <div className='overflow-hidden'>
-                  <h2 className='zarvis-text1 text-xl md:text-2xl font-light text-gray-200'>How can I help you today?</h2>
-                </div>
-
-                <span className='overflow-hidden'>
-                  <p className='zarvis-text2 text-sm text-gray-500 mt-2 max-w-md'>Enter a query below to start a new intelligent session.</p>
-                </span>
-              </div>  
-            )}
-            
-            {chats[currentChatId]?.messages?.map((message, index) => (
-              <div
-                key={message._id || index}
-                className={`flex w-full animate-message ${message.role === 'user' ? 'justify-end' : 'justify-start'} ${index === 0 ? 'mt-auto' : ''}`}
-                style={{ animationDelay: `${index * 0.05}s` }}
+        {/* Top Bar */}
+        <header className="flex items-center h-14 px-4 shrink-0 gap-3">
+          {!isSidebarOpen && (
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setIsSidebarOpen(true)}
+                className="p-2 rounded-lg hover:bg-white/10 transition-colors text-gray-400 hover:text-white"
+                title="Open sidebar"
               >
-                <div
-                  className={`max-w-[85%] md:max-w-[75%] rounded-2xl px-5 py-3.5 text-[15px] leading-relaxed shadow-sm backdrop-blur-sm transition-transform duration-300 hover:-translate-y-1 ${
-                    message.role === 'user'
-                      ? 'rounded-br-sm bg-gradient-to-br from-indigo-600 to-purple-600 text-white shadow-[0_4px_20px_rgba(99,102,241,0.2)]'
-                      : 'rounded-bl-sm bg-[#111827]/80 border border-white/5 text-gray-200 shadow-[0_4px_20px_rgba(0,0,0,0.2)]'
-                  }`}
-                >
-                  <p className="whitespace-pre-wrap">{message.content}</p>
-                </div>
-              </div>
-            ))}
-          </div>
+                <SidebarIcon />
+              </button>
+              <button
+                onClick={handleNewChat}
+                className="p-2 rounded-lg hover:bg-white/10 transition-colors text-gray-400 hover:text-white"
+                title="New chat"
+              >
+                <EditIcon />
+              </button>
+            </div>
+          )}
+          <span className="text-[15px] font-semibold text-gray-200">
+            {currentChatId ? (chats[currentChatId]?.title || "New conversation") : "Zarvis AI"}
+          </span>
+        </header> 
 
-          <footer className='p-4 md:p-6 bg-gradient-to-t from-[#030712] via-[#030712]/95 to-transparent backdrop-blur-md relative z-20'>
-            <div className='max-w-4xl mx-auto'>
-              <form onSubmit={handleSubmitMessage} className='relative flex items-center group transition-transform duration-300'>
-                <div className='absolute inset-0 bg-gradient-to-r from-indigo-500/30 to-purple-500/30 rounded-2xl blur-xl transition-opacity duration-500 opacity-0 group-focus-within:opacity-100 pointer-events-none' />
-                <input
-                  type='text'
-                  value={chatInput}
-                  onChange={(event) => setChatInput(event.target.value)}
-                  placeholder='Ask anything...'
-                  className='w-full relative z-10 rounded-2xl border border-white/10 bg-[#0f1523]/80 backdrop-blur-lg pl-6 pr-16 py-4 text-white outline-none transition-all duration-300 placeholder:text-gray-500 focus:border-indigo-500/50 focus:bg-[#131b2c] focus:shadow-[0_0_25px_rgba(99,102,241,0.2)] focus:scale-[1.01]'
-                />
-                <button
-                  type='submit'
-                  disabled={!chatInput.trim()}
-                  className='absolute right-2 z-20 p-2.5 rounded-xl bg-indigo-500 text-white transition-all duration-300 hover:bg-indigo-400 hover:shadow-[0_0_20px_rgba(99,102,241,0.5)] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:shadow-none hover:scale-110 active:scale-95'
-                >
-                  <SendIcon />
-                </button>
-              </form>
-              <div className='flex flex-col items-center mt-3 gap-1'>
-                <p className='text-center text-xs text-gray-600 transition-colors duration-300 hover:text-gray-400'>AI can make mistakes. Consider verifying important information.</p>
-                <p className='text-center text-xs text-gray-600 font-medium tracking-wide'>Developed by Vijay Singh Dobal</p>
+        {/* Messages */}
+        <div className="flex-1 overflow-y-auto">
+          {!currentChatId ? (
+            /* Welcome Screen */
+            <div className="flex flex-col items-center justify-center h-full px-4 text-center">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center mb-6 shadow-[0_0_40px_rgba(99,102,241,0.3)]">
+                <ZarvisIcon />
+              </div>
+              <h1 className="text-3xl font-bold text-white mb-2">
+                What can I help with?
+              </h1>
+              <p className="text-gray-500 text-sm max-w-sm">
+                Ask me anything. I'm Zarvis, your intelligent AI assistant.
+              </p>
+
+              {/* Suggestion chips */}
+              <div className="grid grid-cols-2 gap-2 mt-8 max-w-lg w-full">
+                {[
+                  "Explain quantum computing",
+                  "Write a React component",
+                  "Plan my week",
+                  "Debug my code",
+                ].map((suggestion) => (
+                  <button
+                    key={suggestion}
+                    onClick={() => setChatInput(suggestion)}
+                    className="text-left text-sm px-4 py-3 rounded-xl border border-white/10 hover:border-white/20 bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white transition-all duration-200"
+                  >
+                    {suggestion}
+                  </button>
+                ))}
               </div>
             </div>
-          </footer>
-        </section>
-      </section>
-    </main>
-  )
-}
+          ) : (
+            /* Chat Messages */
+            <div className="max-w-3xl mx-auto w-full px-4 py-8 space-y-8">
+              {currentMessages.map((message, index) => (
+                <div
+                  key={message._id || index}
+                  className={`flex gap-3 ${message.role === "user" ? "flex-row-reverse" : "flex-row"}`}
+                >
+                  {/* Avatar */}
+                  {message.role !== "user" && (
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shrink-0 mt-0.5 shadow-[0_0_15px_rgba(99,102,241,0.3)]">
+                      <ZarvisIconSm />
+                    </div>
+                  )}
 
-export default Dashboard
+                  {/* Bubble */}
+                  <div
+                    className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                      message.role === "user"
+                        ? "bg-[#2f2f2f] text-white rounded-tr-sm"
+                        : "text-gray-100"
+                    }`}
+                  >
+                    <p className="whitespace-pre-wrap">{message.content}</p>
+                  </div>
+                </div>
+              ))}
+              <div ref={messagesEndRef} />
+            </div>
+          )}
+        </div>
+
+        {/* ─── Input Box (always at bottom) ─────────────────── */}
+        <div className="shrink-0 px-4 pb-4 pt-2">
+          <div className="max-w-3xl mx-auto">
+            <form
+              onSubmit={handleSubmitMessage}
+              className="relative flex items-end gap-3 rounded-3xl bg-[#2f2f2f] border border-white/10 px-4 py-3 shadow-lg focus-within:border-white/20 transition-colors"
+            >
+              <textarea
+                ref={textareaRef}
+                rows={1}
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Message Zarvis..."
+                className="flex-1 resize-none bg-transparent text-white text-sm placeholder:text-gray-500 outline-none leading-6 max-h-[200px] overflow-y-auto"
+              />
+              <button
+                type="submit"
+                disabled={!chatInput.trim()}
+                className={`
+                  shrink-0 w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200
+                  ${chatInput.trim()
+                    ? "bg-white text-black hover:bg-gray-200 shadow-sm"
+                    : "bg-white/10 text-gray-600 cursor-not-allowed"}
+                `}
+              >
+                <UpArrowIcon />
+              </button>
+            </form>
+            <p className="text-center text-[11px] text-gray-600 mt-2">
+              Zarvis AI can make mistakes. Developed by Vijay Singh Dobal.
+            </p>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+};
+
+/* ─── SVG Icon Components ──────────────────────────────────── */
+
+const SidebarIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <path d="M9 3v18" />
+  </svg>
+);
+
+const EditIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+  </svg>
+);
+
+const TrashIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="3 6 5 6 21 6" />
+    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+    <path d="M10 11v6M14 11v6" />
+    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+  </svg>
+);
+
+const UpArrowIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="12" y1="19" x2="12" y2="5" />
+    <polyline points="5 12 12 5 19 12" />
+  </svg>
+);
+
+const ZarvisIcon = () => (
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M13 10V3L4 14h7v7l9-11h-7z" />
+  </svg>
+);
+
+const ZarvisIconSm = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M13 10V3L4 14h7v7l9-11h-7z" />
+  </svg>
+);
+
+export default Dashboard;
