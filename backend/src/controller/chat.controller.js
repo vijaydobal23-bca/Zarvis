@@ -4,9 +4,22 @@ import {
 } from "../services/ai.services.js";
 import chatModel from "../models/chat.model.js";
 import messageModel from "../models/message.model.js";
+import { ingestPdf } from "../services/rag.service.js";
 
 export async function sendMessage(req, res) {
-  const { message, chat: chatId } = req.body;
+  const { chat: chatId } = req.body;
+  const file = req.file; // optional image / audio / PDF
+  const message = req.body.message?.trim() || (file ? "Please analyze this file." : "");
+
+  if (!message) {
+    return res.status(400).json({ message: "Message or file is required" });
+  }
+
+  // PDFs are also saved to Pinecone (RAG) so you can ask about them in later messages
+  if (file?.mimetype === "application/pdf") {
+    ingestPdf(file.buffer, { userId: req.user.id, fileName: file.originalname })
+      .catch((err) => console.error("PDF indexing failed:", err.message));
+  }
 
   let title = null,
     chat = null;
@@ -23,14 +36,14 @@ export async function sendMessage(req, res) {
   
   const userMessage = await messageModel.create({
     chat: chatId || chat._id,
-    content: message,
+    content: file ? `${message}
+📎 ${file.originalname}` : message,
     role: "user",
   });
 
   const messages = await messageModel.find({ chat: chatId || chat._id });
-  console.log(messages);
 
-  const result = await generateResponse(messages);
+  const result = await generateResponse(messages, req.user.id, file);
   const aiMessage = await messageModel.create({
     chat: chatId || chat._id,
     content: result,
@@ -38,6 +51,7 @@ export async function sendMessage(req, res) {
   });
 
   res.status(201).json({
+    userMessage,
     aiMessage,
     title,
     chat,
@@ -103,3 +117,24 @@ export async function deleteChat(req ,res){
   })
 }
 
+
+
+export async function uploadDocument(req, res) {
+  if (!req.file) {
+    return res.status(400).json({ message: "Please upload a PDF file" });
+  }
+
+  try {
+    const result = await ingestPdf(req.file.buffer, {
+      userId: req.user.id,
+      fileName: req.file.originalname,
+    });
+    res.status(201).json({
+      message: "Document uploaded and indexed successfully",
+      ...result,
+    });
+  } catch (err) {
+    console.error("Document ingest failed:", err);
+    res.status(500).json({ message: err.message || "Failed to process document" });
+  }
+}

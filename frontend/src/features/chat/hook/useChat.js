@@ -19,12 +19,12 @@ import {
 export const useChat = () => {
   const dispatch = useDispatch();
   
-  async function handleSendMessage({ message, chatId }) {
+  async function handleSendMessage({ message, chatId, file }) {
     dispatch(setLoading(true));
 
     try {
-      const data = await sendMessage({ message, chatId });
-      const { chat, aiMessage } = data;
+      const data = await sendMessage({ message, chatId, file });
+      const { chat, aiMessage, userMessage } = data;
 
       const targetChatId = chatId || chat._id;
 
@@ -33,7 +33,7 @@ export const useChat = () => {
         dispatch(setCurrentChatId(targetChatId));
       }
 
-      dispatch(addNewMessage({chatId: targetChatId, role:"user" , content:message}));
+      dispatch(addNewMessage({chatId: targetChatId, role:"user" , content:userMessage.content}));
       dispatch(addNewMessage({chatId: targetChatId, role:"ai", content:aiMessage.content}));
 
       dispatch(setLoading(false));

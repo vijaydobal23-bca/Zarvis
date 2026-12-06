@@ -5,6 +5,14 @@ import { useChat } from "../hook/useChat";
 const Dashboard = () => {
   const chat = useChat();
   const [chatInput, setChatInput] = useState("");
+  const [attachedFile, setAttachedFile] = useState(null); // image / audio / PDF
+  const fileInputRef = useRef(null);
+
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) setAttachedFile(file);
+  };
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const chats = useSelector((state) => state.chat.chats);
   const currentChatId = useSelector((state) => state.chat.currentChatId);
@@ -31,9 +39,10 @@ const Dashboard = () => {
   const handleSubmitMessage = (e) => {
     e.preventDefault();
     const trimmed = chatInput.trim();
-    if (!trimmed) return;
-    chat.handleSendMessage({ message: trimmed, chatId: currentChatId });
+    if (!trimmed && !attachedFile) return;
+    chat.handleSendMessage({ message: trimmed, chatId: currentChatId, file: attachedFile });
     setChatInput("");
+    setAttachedFile(null);
   };
 
   const handleKeyDown = (e) => {
@@ -231,10 +240,31 @@ const Dashboard = () => {
         {/* ─── Input Box (always at bottom) ─────────────────── */}
         <div className="shrink-0 px-4 pb-4 pt-2">
           <div className="max-w-3xl mx-auto">
+            {attachedFile && (
+              <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs text-gray-200">
+                📎 {attachedFile.name}
+                <button type="button" onClick={() => setAttachedFile(null)} className="text-gray-400 hover:text-white">✕</button>
+              </div>
+            )}
             <form
               onSubmit={handleSubmitMessage}
               className="relative flex items-end gap-3 rounded-3xl bg-[#2f2f2f] border border-white/10 px-4 py-3 shadow-lg focus-within:border-white/20 transition-colors"
             >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*,audio/*,application/pdf"
+                className="hidden"
+                onChange={handleFileChange}
+              />
+              <button
+                type="button"
+                title="Attach image, audio or PDF"
+                onClick={() => fileInputRef.current?.click()}
+                className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-40"
+              >
+                <PaperclipIcon />
+              </button>
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -246,10 +276,10 @@ const Dashboard = () => {
               />
               <button
                 type="submit"
-                disabled={!chatInput.trim()}
+                disabled={!chatInput.trim() && !attachedFile}
                 className={`
                   shrink-0 w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200
-                  ${chatInput.trim()
+                  ${chatInput.trim() || attachedFile
                     ? "bg-white text-black hover:bg-gray-200 shadow-sm"
                     : "bg-white/10 text-gray-600 cursor-not-allowed"}
                 `}
@@ -268,6 +298,12 @@ const Dashboard = () => {
 };
 
 /* ─── SVG Icon Components ──────────────────────────────────── */
+
+const PaperclipIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+  </svg>
+);
 
 const SidebarIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
